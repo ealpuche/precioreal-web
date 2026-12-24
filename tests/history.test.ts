@@ -427,3 +427,34 @@ it("la frase del precio vigente usa current.price aunque el último punto de la 
   const s = historySentences(p);
   expect(s[s.length - 1]).toBe("Lleva 9 días en $99, desde el 30 sep.");
 });
+
+describe("historySentences no revela historial anterior a la ventana pública (#84)", () => {
+  it("con window_days mayor que 90 omite precios y fechas de antes del recorte", () => {
+    const texto = historySentences(
+      make({
+        generated_at: "2026-12-24T00:00:00Z",
+        window_days: 180,
+        first_seen_at: "2026-06-01T00:00:00Z",
+        current: {
+          price: "700.00",
+          since: "2026-12-01T00:00:00Z",
+          available: true,
+        },
+        min_90d: "300.00",
+        max_90d: "900.00",
+        series: [
+          ["2026-07-01T00:00:00Z", "600.00", true],
+          ["2026-07-10T00:00:00Z", "900.00", true],
+          ["2026-07-20T00:00:00Z", "300.00", true],
+          ["2026-08-01T00:00:00Z", "650.00", true],
+          ["2026-12-01T00:00:00Z", "700.00", true],
+        ],
+      }),
+    ).join(" ");
+    expect(texto).not.toContain("$900");
+    expect(texto).not.toContain("$300");
+    expect(texto).not.toContain("jul");
+    // Lo que sí cae en los 90 días se sigue contando.
+    expect(texto).toContain("de $650 a $700");
+  });
+});

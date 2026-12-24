@@ -25,7 +25,7 @@ export function buildTitle(p: CatalogProduct): string {
 
 export function buildDescription(p: CatalogProduct): string {
   if (!p.current.available) {
-    const resto = `: no disponible en ${p.site}. El último precio visto fue ${pricePrefix(p)}${formatMXN(p.current.price)}. Consulta su historial completo en PrecioReal.`;
+    const resto = `: no disponible en ${p.site}. El último precio visto fue ${pricePrefix(p)}${formatMXN(p.current.price)}. Consulta su historial en PrecioReal.`;
     const presupuesto = Math.max(20, MAX_DESCRIPTION - resto.length);
     const nombre = truncar(p.name, presupuesto);
     return `${nombre}${resto}`;

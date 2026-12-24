@@ -107,7 +107,7 @@ describe("seo", () => {
     const desc = buildDescription(p);
     expect(desc).toContain("no disponible en cyberpuerta");
     expect(desc).toContain("El último precio visto fue $350");
-    expect(desc).toContain("Consulta su historial completo en PrecioReal.");
+    expect(desc).toContain("Consulta su historial en PrecioReal.");
     expect(desc.length).toBeLessThanOrEqual(MAX_DESCRIPTION);
   });
 

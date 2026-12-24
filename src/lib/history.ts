@@ -46,15 +46,20 @@ export interface PriceChange {
   delta: number | null;
 }
 
-/** Últimos `limit` cambios de precio, del más reciente al más antiguo. */
+/**
+ * Últimos `limit` cambios de precio, del más reciente al más antiguo. Con `desdeMs`, solo los
+ * que ocurrieron desde ese instante; la diferencia se calcula contra el nivel anterior aunque
+ * quede fuera, así que un cambio de la ventana nunca pasa por "primer precio" (#84).
+ */
 export function recentChanges(
   series: CatalogSeriesPoint[],
   limit = 8,
-  _desdeMs: number | null = null,
+  desdeMs: number | null = null,
 ): PriceChange[] {
   const levels = levelsFromSeries(series);
   const out: PriceChange[] = [];
   for (let i = levels.length - 1; i >= 0 && out.length < limit; i--) {
+    if (desdeMs !== null && levels[i].t < desdeMs) break;
     const prev = i > 0 ? levels[i - 1] : null;
     out.push({
       iso: new Date(levels[i].t).toISOString(),

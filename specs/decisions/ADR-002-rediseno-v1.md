@@ -23,7 +23,8 @@ Hechos que pesan en la decisión (verificados el 2026-10-21):
   esas capacidades depende del framework de UI: son datos que publica el productor, endpoints
   en el worker y almacenamiento en D1/KV, que Astro ya expone (`locals.runtime.env`).
 - La ficha, que es la página de adquisición, debe llegar a Google con todo el historial en el
-  HTML del servidor. Astro lo hace por defecto y sin hidratar nada.
+  HTML del servidor. Astro lo hace por defecto y sin hidratar nada. Desde #84 (2026-12-24) lo que
+  llega al HTML son los últimos 90 días, no todo el historial.
 - El repo tiene 16 archivos de tests, guardas de contrato y un CI que verifica el 404
   prerenderizado; una migración los reescribe sin mejorar ninguna métrica de producto.
 

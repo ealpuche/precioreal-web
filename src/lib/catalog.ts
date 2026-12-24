@@ -222,6 +222,9 @@ export async function fetchProduct(
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Número de sitemap: de 1 a 9999, sin ceros a la izquierda. */
+export const SITEMAP_N_RE = /^[1-9]\d{0,3}$/;
+
 /** Archivo de sitemap publicado por el productor. */
 export type SitemapFile = { n: number; lastmod: string | null };
 
@@ -245,10 +248,20 @@ export async function fetchSitemapFiles(
 
   const salida: SitemapFile[] = [];
   for (const f of files as unknown[]) {
-    if (!esObjeto(f) || !Number.isInteger(f.n)) return null;
+    // Mismo rango que acepta /sitemap/{tienda}/{n}.xml: anunciar otro sería un 404 seguro.
+    if (
+      !esObjeto(f) ||
+      typeof f.n !== "number" ||
+      !SITEMAP_N_RE.test(String(f.n))
+    )
+      return null;
+    const { lastmod } = f;
     salida.push({
-      n: f.n as number,
-      lastmod: typeof f.lastmod === "string" ? f.lastmod : null,
+      n: f.n,
+      lastmod:
+        typeof lastmod === "string" && !Number.isNaN(Date.parse(lastmod))
+          ? lastmod
+          : null,
     });
   }
   return salida;

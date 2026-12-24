@@ -3,6 +3,7 @@ export const prerender = false;
 import type { APIRoute } from "astro";
 import {
   CATALOG_SOURCE_HEADER,
+  SITEMAP_N_RE,
   catalogSource,
   fetchSitemapXml,
   type CatalogRuntime,
@@ -31,7 +32,7 @@ async function responder(
   if (typeof tienda !== "string" || !TIENDAS_SITEMAP.includes(tienda)) {
     return noEncontrado();
   }
-  if (typeof n !== "string" || !/^[1-9][0-9]{0,3}$/.test(n)) {
+  if (typeof n !== "string" || !SITEMAP_N_RE.test(n)) {
     return noEncontrado();
   }
 

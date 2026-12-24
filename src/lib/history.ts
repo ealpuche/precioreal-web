@@ -1,6 +1,7 @@
 import type { CatalogProduct, CatalogSeriesPoint } from "../contracts/catalog";
 import { formatMXN, parsePrice, pricePrefix } from "./format";
 import { fechaConAnio, fechaSinAnio } from "./intl";
+import { publicWindowStart } from "./public-window";
 
 /**
  * Lectura del historial de una ficha en frases y filas, para que la página cuente lo que la
@@ -124,6 +125,12 @@ export function historySentences(product: CatalogProduct): string[] {
 
   const windowDays = product.window_days;
   const windowStart = ref - windowDays * DAY_MS;
+  // Las frases que dan un precio con su fecha respetan además la ventana pública: si el
+  // productor amplía `window_days`, el historial reservado no vuelve al HTML (#84).
+  const desdePublico = Math.max(
+    windowStart,
+    publicWindowStart(product.series, product.generated_at) ?? windowStart,
+  );
   const changesInWindow = levels.filter(
     (l, i) => i > 0 && l.t >= windowStart,
   ).length;
@@ -146,8 +153,8 @@ export function historySentences(product: CatalogProduct): string[] {
     // La fecha se busca en la serie pero el número es el del productor: así la frase nunca
     // contradice la grilla de estadísticas. Si el productor y la serie no coinciden, se
     // omite la fecha en vez de adivinarla.
-    const minIdx = findLastLevel(levels, min, windowStart);
-    const maxIdx = findLastLevel(levels, max, windowStart);
+    const minIdx = findLastLevel(levels, min, desdePublico);
+    const maxIdx = findLastLevel(levels, max, desdePublico);
     if (Number.isFinite(max) && maxIdx !== -1) {
       sentences.push(
         `Su precio más alto en ${windowDays} días fue ${formatMXN(String(max))}, el ${formatDay(levels[maxIdx].t)}.`,
@@ -167,13 +174,13 @@ export function historySentences(product: CatalogProduct): string[] {
     }
   }
 
-  const jump = largestMove(levels, windowStart, 1);
+  const jump = largestMove(levels, desdePublico, 1);
   if (hasStats && jump) {
     sentences.push(
       `La mayor subida en un solo cambio fue el ${formatDay(jump.t)}: de ${formatMXN(String(jump.from))} a ${formatMXN(String(jump.to))}.`,
     );
   }
-  const drop = largestMove(levels, windowStart, -1);
+  const drop = largestMove(levels, desdePublico, -1);
   if (hasStats && drop) {
     sentences.push(
       `La mayor bajada en un solo cambio fue el ${formatDay(drop.t)}: de ${formatMXN(String(drop.from))} a ${formatMXN(String(drop.to))}.`,

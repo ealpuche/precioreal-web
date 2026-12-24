@@ -7,6 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "vitest run",
+    "test:navegador": "playwright test",
     "test:coverage": "vitest run --coverage",
     "fmt": "prettier --write .",
     "check": "prettier --check . && astro check && vitest run"
@@ -25,6 +26,7 @@
   "homepage": "https://github.com/ealpuche/precioreal-web#readme",
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
+    "@playwright/test": "^1.66.1",
     "@vitest/coverage-v8": "^4.1.10",
     "prettier": "^3.9.10",
     "prettier-plugin-astro": "^0.14.1",

@@ -1,6 +1,6 @@
 import type { CatalogProduct, CatalogSeriesPoint } from "../contracts/catalog";
 import { formatMXN, parsePrice, pricePrefix } from "./format";
-import { TZ } from "./tz";
+import { fechaConAnio, fechaSinAnio } from "./intl";
 
 /**
  * Lectura del historial de una ficha en frases y filas, para que la página cuente lo que la
@@ -65,24 +65,11 @@ export function recentChanges(
 }
 
 export function formatDay(ms: number): string {
-  return new Date(ms)
-    .toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "short",
-      timeZone: TZ,
-    })
-    .replace(".", "");
+  return fechaSinAnio(ms).replace(".", "");
 }
 
 export function formatDayYear(ms: number): string {
-  return new Date(ms)
-    .toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: TZ,
-    })
-    .replace(".", "");
+  return fechaConAnio(ms).replace(".", "");
 }
 
 function plural(n: number, uno: string, varios: string): string {

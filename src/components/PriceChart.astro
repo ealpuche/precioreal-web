@@ -1,6 +1,7 @@
 ---
 import type { CatalogSeriesPoint } from "../contracts/catalog";
-import { TZ } from "../lib/tz";
+import { buildChartPoints } from "../lib/chart-points";
+import { numero } from "../lib/intl";
 import { monthTicks } from "../lib/chart-ticks";
 import { buildChartStamp } from "../lib/freshness";
 import { minMarkerIndex, yAxisMargin } from "../lib/chart-layout";
@@ -46,7 +47,7 @@ const xSpan = xMax - xMin || 1;
 
 // Mismas etiquetas que dibuja el eje: el margen se calcula con ellas, no con un ancho fijo.
 const yLabels = [0, 0.25, 0.5, 0.75, 1].map((f) =>
-  Math.round(yMin + (yMax - yMin) * f).toLocaleString("es-MX"),
+  numero(Math.round(yMin + (yMax - yMin) * f)),
 );
 const L = yAxisMargin(yLabels, FS);
 
@@ -85,26 +86,7 @@ const xTicks =
         .filter((tick) => tick.x >= L + 20 && tick.x <= W - R - 20)
     : [];
 
-// Puntos para interacción de hover
-const hoverPoints = series.map(([d, p]) => {
-  const dt = new Date(d);
-  const dateStr = dt.toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: TZ,
-  });
-  const priceNum = Number(p).toLocaleString("es-MX", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return {
-    px: x(dt.getTime()),
-    py: y(Number(p)),
-    date: dateStr,
-    price: `$${priceNum}`,
-  };
-});
+const hoverPoints = buildChartPoints(series, x, y);
 
 const stamp = buildChartStamp(generatedAt);
 ---
@@ -137,7 +119,7 @@ const stamp = buildChartStamp(generatedAt);
                 font-size={FS}
                 fill="var(--muted)"
               >
-                {Math.round(v).toLocaleString("es-MX")}
+                {numero(Math.round(v))}
               </text>
             </>
           ))}

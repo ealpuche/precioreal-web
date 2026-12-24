@@ -1,3 +1,5 @@
+import { mesUtc } from "./intl";
+
 export interface MonthTick {
   /** Milisegundos UTC de la frontera de mes. El componente lo proyecta a coordenada X. */
   t: number;
@@ -28,9 +30,7 @@ export function monthTicks(fromMs: number, toMs: number): MonthTick[] {
   while (cur.getTime() <= toMs) {
     ticks.push({
       t: cur.getTime(),
-      label: cur
-        .toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" })
-        .replace(".", ""),
+      label: mesUtc(cur.getTime()).replace(".", ""),
     });
     cur.setUTCMonth(cur.getUTCMonth() + 1);
   }

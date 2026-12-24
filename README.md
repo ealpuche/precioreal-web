@@ -15,7 +15,7 @@ Identidad visual: `src/styles/tokens.css`, `src/components/Symbol.astro`. La gu�
 
 ## Contratos
 
-- Catálogo: `specs/contracts/catalog.md` (fichas e índice por tienda en R2).
+- Catálogo: `specs/contracts/catalog.md` (fichas, mapa de enlaces y sitemaps por tienda en R2).
 - Feed de ofertas (`public/deals.json`): ya no lo consume la web desde #40; lo usa el canal.
 - Captura: POST /api/subscribe { email, turnstileToken } → 200 {ok:true} | 400 | 500
 
@@ -163,7 +163,7 @@ Cómo leer `buscar`:
   no aciertos.
 - `ms`: espera de red, no tiempo de proceso. En Workers, `Date.now()` solo avanza
   tras una operación de entrada/salida, así que suele valer 0 salvo cuando se
-  consulta el índice.
+  lee el mapa de enlaces.
 - Una búsqueda cuyo evento no valida se registra aparte como
   `{"t":"evt_invalid",…}`. Si aparece, `RESULTADOS_BUSCAR` y `src/lib/buscar.ts` se
   desincronizaron.

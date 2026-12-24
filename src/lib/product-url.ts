@@ -1,5 +1,8 @@
 /**
- * Normalización de URLs de producto para compararlas contra el índice del catálogo.
+ * Normalización de URLs de producto para buscarlas en el mapa de enlaces del catálogo.
+ *
+ * El productor calcula la misma clave en Python (`url_key` en price-crawler-saas). Los dos
+ * repos prueban contra los mismos casos: tests/fixtures/url_key_vectors.json.
  *
  * Medido contra el índice en producción (2026-09-09): sus 31,520 URLs comparten host
  * (`https://www.cyberpuerta.mx`) y ninguna lleva query string. Así que normalizar es tratar lo
@@ -54,9 +57,8 @@ function sinPuntuacionFinal(s: string): string {
  * URL (antes salía null solo porque `new URL` lanzaba, y "cyberpuerta.mx/x.html Dell"
  * pasaba con el espacio codificado como `%20`).
  *
- * Solo para la entrada del usuario. El recorrido del índice en `catalog.ts` usa
- * `normalizeProductUrl` directo: sus 31,903 URLs son canónicas y no necesitan el regex
- * (CR PR #62, evidencia insuficiente 2).
+ * Solo para la entrada del usuario: las URLs del catálogo son canónicas y no necesitan el
+ * regex (CR PR #62, evidencia insuficiente 2).
  */
 export function normalizePastedUrl(raw: string): string | null {
   const enlace = ENLACE_EN_TEXTO.exec(raw)?.[0] ?? raw.trim();

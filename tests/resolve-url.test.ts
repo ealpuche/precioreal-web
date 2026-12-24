@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveProductUrl } from "../src/lib/catalog";
 
@@ -6,8 +5,9 @@ import { resolveProductUrl } from "../src/lib/catalog";
 // no el índice completo de la tienda (~21 MB), que costaba más CPU que el tope del plan Free.
 
 const URL_KPM = "cyberpuerta.mx/x/Klip-Xtreme-Soporte-KPM-610B.html";
-const claveDeParte = (url: string) =>
-  `cyberpuerta/urls/${createHash("sha256").update(url).digest("hex").slice(0, 2)}.json`;
+// Partes calculadas con el `parte_de` del productor (Python), no con el código que se prueba.
+const PARTE_KPM = "cyberpuerta/urls/63.json";
+const PARTE_CONSTRUCTOR = "cyberpuerta/urls/e3.json";
 
 function runtimeCon(objetos: Record<string, unknown>) {
   const get = vi.fn(async (key: string) =>
@@ -31,20 +31,20 @@ describe("resolveProductUrl", () => {
 
   it("lee solo la parte que le toca al enlace y devuelve la clave de la ficha", async () => {
     const { get, runtime } = runtimeCon({
-      [claveDeParte(URL_KPM)]: { version: 1, urls: { [URL_KPM]: "KPM-610B" } },
+      [PARTE_KPM]: { version: 1, urls: { [URL_KPM]: "KPM-610B" } },
     });
 
     expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
       ok: true,
       sku: "KPM-610B",
     });
-    expect(get.mock.calls).toEqual([[claveDeParte(URL_KPM)]]);
+    expect(get.mock.calls).toEqual([[PARTE_KPM]]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("un enlace que no está en su parte es not_found", async () => {
     const { runtime } = runtimeCon({
-      [claveDeParte(URL_KPM)]: { version: 1, urls: {} },
+      [PARTE_KPM]: { version: 1, urls: {} },
     });
     expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
       ok: false,
@@ -69,7 +69,7 @@ describe("resolveProductUrl", () => {
   ])(
     "una parte con forma inesperada es upstream_error: %s",
     async (_c, doc) => {
-      const { runtime } = runtimeCon({ [claveDeParte(URL_KPM)]: doc });
+      const { runtime } = runtimeCon({ [PARTE_KPM]: doc });
       expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
         ok: false,
         reason: "upstream_error",
@@ -81,7 +81,7 @@ describe("resolveProductUrl", () => {
     "una clave que no cabe en una ruta no redirige: %s",
     async (slug) => {
       const { runtime } = runtimeCon({
-        [claveDeParte(URL_KPM)]: { version: 1, urls: { [URL_KPM]: slug } },
+        [PARTE_KPM]: { version: 1, urls: { [URL_KPM]: slug } },
       });
       expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
         ok: false,
@@ -92,7 +92,7 @@ describe("resolveProductUrl", () => {
 
   it("un nombre heredado de Object no cuenta como enlace encontrado", async () => {
     const { runtime } = runtimeCon({
-      [claveDeParte("constructor")]: { version: 1, urls: {} },
+      [PARTE_CONSTRUCTOR]: { version: 1, urls: {} },
     });
     expect(
       await resolveProductUrl("cyberpuerta", "constructor", runtime),
@@ -133,7 +133,7 @@ describe("resolveProductUrl", () => {
     );
     expect((await resolveProductUrl("cyberpuerta", URL_KPM)).ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
-      `https://feed.precioreal.mx/${claveDeParte(URL_KPM)}`,
+      `https://feed.precioreal.mx/${PARTE_KPM}`,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });

@@ -2,33 +2,6 @@
 
 export type CatalogStatus = "ok" | "insufficient_history";
 
-export interface CatalogIndexProduct {
-  sku: string;
-  /** Clave de R2 de la ficha. Opcional: las entradas anteriores a #137 no lo traen. */
-  slug?: string;
-  name: string;
-  url: string;
-  image_url: string | null;
-  category: string | null;
-  price: string;
-  typical_90d?: string;
-  min_90d?: string;
-  obs: number;
-  since: string;
-  available: boolean;
-  is_from_price: boolean;
-  status?: CatalogStatus;
-  first_seen_at?: string;
-}
-
-export interface CatalogIndex {
-  generated_at: string;
-  site: string;
-  window_days: number;
-  count: number;
-  products: CatalogIndexProduct[];
-}
-
 export interface CatalogProductCurrent {
   price: string;
   since: string;

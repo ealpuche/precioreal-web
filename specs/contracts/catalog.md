@@ -4,7 +4,7 @@ Productor: ealpuche/price-crawler-saas#128 · Consumidor: esta web (#3)
 Base: https://feed.precioreal.mx · Bucket: precioreal-public
 
 Lectura desde esta web (#67): por el binding de R2 `CATALOG` cuando existe en el entorno de
-Pages, con la clave del recurso tal cual (`cyberpuerta/products/index.json`, sin codificar);
+Pages, con la clave del recurso tal cual (`cyberpuerta/products/KPM-610B.json`, sin codificar);
 por HTTP a la base cuando no. El feed sirve la raíz del bucket, así que clave y ruta son la
 misma cadena. Los objetos se publican sin `Content-Encoding`: el consumidor los parsea como
 JSON UTF-8 directo.
@@ -13,7 +13,8 @@ Nombres de recurso al estilo Richardson nivel 1: si un día hay API (nivel 2), l
 
 ## Recursos
 
-`{tienda}/products/index.json`
+`{tienda}/products/index.json` — la web ya no lo lee (#86): abrirlo costaba más CPU que el tope
+del plan Free. El productor lo sigue publicando.
 
 - `generated_at`, `site`, `window_days` (int), `count`
 - `products[]`: `sku`, `slug` (clave de R2 bajo la que vive la ficha; opcional mientras el
@@ -33,6 +34,23 @@ Nombres de recurso al estilo Richardson nivel 1: si un día hay API (nivel 2), l
 - `typical_90d`, `min_90d`, `max_90d` — **solo cuando `status` es `"ok"`**
 - `series[]`: `[first_seen_at, price, available]` — solo `is_available=true`, historial
   COMPLETO, orden ascendente
+
+`{tienda}/urls/{00..ff}.json` (price-crawler-saas#272)
+
+- `{ "version": 1, "urls": { "<enlace normalizado>": "<slug>" } }`
+- El nombre es el primer byte, en hexadecimal, del SHA-256 del enlace normalizado (host en
+  minúsculas sin `www.`, más la ruta). `tests/fixtures/url_key_vectors.json` es copia exacta
+  del archivo del productor: un cambio va en los dos repos.
+- Las 256 partes existen siempre, aunque estén vacías. Una ausente es un fallo de publicación,
+  no "el producto no existe".
+
+`{tienda}/sitemap/files.json` y `{tienda}/sitemap/{n}.xml` (price-crawler-saas#272)
+
+- `files.json`: `{ "version": 1, "files": [{ "n", "urls", "lastmod" }] }`, `n` desde 1.
+- `{n}.xml`: el sitemap ya escrito, máximo 50,000 fichas. La web lo entrega sin leerlo.
+- Solo entran productos con `status` `"ok"`.
+
+Estos archivos solo se leen por el binding: el feed público no los sirve.
 
 ## Reglas
 
@@ -65,7 +83,7 @@ Nombres de recurso al estilo Richardson nivel 1: si un día hay API (nivel 2), l
   `min_90d` ni `max_90d`. Fabricar una estadística de ventana para un producto con dos
   observaciones es justo lo que el productor evita; el consumidor no debe derivarla del precio
   actual para rellenar el hueco.
-- **Cuando la ruta se deriva del índice**, se construye con `slug` y no con `sku`: miles de
+- **Cuando la ruta se deriva del catálogo**, se construye con `slug` y no con `sku`: miles de
   productos activos tienen un sku con espacios o caracteres que no pueden ir en una clave, y su
   ficha vive bajo un slug derivado. `slug` es opcional para el consumidor mientras el backfill
   propaga; ausente, se cae a `sku`, que **solo** es correcto cuando `slug == sku`. Eso no es un
@@ -73,9 +91,9 @@ Nombres de recurso al estilo Richardson nivel 1: si un día hay API (nivel 2), l
   un sku como `-ABC-` pasa el charset de ruta pero su ficha vive en `ABC` (medido 2026-09-09:
   cero skus activos en ese caso, pero el catálogo cambia).
 - **Excepción conocida**: `/buscar` con un código tecleado construye la ruta directamente con
-  lo que escribió el usuario, sin consultar el índice, así que ahí no hay slug que usar. Para
+  lo que escribió el usuario, sin consultar el catálogo, así que ahí no hay slug que usar. Para
   un sku cuyo slug difiera, ese camino da 404; hoy no ocurre y resolverlo exigiría consultar el
-  índice también en la búsqueda por código.
+  mapa también en la búsqueda por código.
 - `generated_at` de `{slug}.json` es la fecha en que el productor escribió esa ficha por
   última vez. Desde price-crawler-saas#183 (desplegado el 2026-10-01) el productor no
   reescribe una ficha cuyo contenido no cambió, así que una ficha estable conserva una

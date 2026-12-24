@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // `include` deja fuera los `.astro` a propósito: el coverage de v8 solo mide el
 // JS que ejecuta el runner, y la landing (1,100+ líneas con estilos inline) no
@@ -9,6 +9,8 @@ import { defineConfig } from "vitest/config";
 // prueban `src/lib/sitemap.ts`, no los endpoints (CR PR #23, H3).
 export default defineConfig({
   test: {
+    // Las corre Playwright, no vitest (#88).
+    exclude: [...configDefaults.exclude, "tests/navegador/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],

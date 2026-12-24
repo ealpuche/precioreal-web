@@ -93,16 +93,22 @@ describe("sitemaps", () => {
       ["null", { [LISTA]: "null" }],
       ["n inválido", { [LISTA]: lista([{ n: "1", urls: 1, lastmod: "x" }]) }],
       ["entrada null", { [LISTA]: lista([null]) }],
+      ["n 0", { [LISTA]: lista([{ n: 0 }]) }],
+      ["n negativo", { [LISTA]: lista([{ n: -1 }]) }],
+      ["n que la ruta no acepta", { [LISTA]: lista([{ n: 10000 }]) }],
     ])("lista %s es 503, nunca un sitemap vacío", async (_caso, objetos) => {
       await espera503(await pedirIndice(localsCon(objetos).locals));
     });
 
-    it("un lastmod que no es texto se omite", async () => {
-      const { locals } = localsCon({ [LISTA]: lista([{ n: 1, lastmod: 5 }]) });
-      const xml = await (await pedirIndice(locals)).text();
-      expect(xml).toContain("1.xml</loc>");
-      expect(xml).not.toContain("<lastmod>");
-    });
+    it.each([5, "x", null])(
+      "un lastmod que no es fecha se omite: %s",
+      async (lastmod) => {
+        const { locals } = localsCon({ [LISTA]: lista([{ n: 1, lastmod }]) });
+        const xml = await (await pedirIndice(locals)).text();
+        expect(xml).toContain("1.xml</loc>");
+        expect(xml).not.toContain("<lastmod>");
+      },
+    );
   });
 
   describe("/sitemap/{tienda}/{n}.xml", () => {

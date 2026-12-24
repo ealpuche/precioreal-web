@@ -7,18 +7,13 @@
  * cuándo se observó el producto por última vez (CR PR #37, H2; price-crawler-saas#185).
  */
 
-import { TZ } from "./tz";
+import { fechaConAnio } from "./intl";
 
 function formatDay(iso: string | null | undefined): string | null {
   if (typeof iso !== "string" || iso === "") return null;
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
-  return new Date(t).toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: TZ,
-  });
+  return fechaConAnio(t);
 }
 
 export function buildChartStamp(

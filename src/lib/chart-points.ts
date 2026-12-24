@@ -1,6 +1,6 @@
 import type { CatalogSeriesPoint } from "../contracts/catalog";
 import type { ChartPoint } from "./chart-hover";
-import { TZ } from "./tz";
+import { fechaConAnio, numeroConCentavos } from "./intl";
 
 /**
  * Puntos para la interacción de hover, con fecha y precio ya formateados. Vive fuera de
@@ -13,21 +13,13 @@ export function buildChartPoints(
   y: (price: number) => number,
 ): ChartPoint[] {
   return series.map(([d, p]) => {
-    const dt = new Date(d);
+    const t = Date.parse(d);
     const price = Number(p);
     return {
-      px: x(dt.getTime()),
+      px: x(t),
       py: y(price),
-      date: dt.toLocaleDateString("es-MX", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: TZ,
-      }),
-      price: `$${price.toLocaleString("es-MX", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`,
+      date: fechaConAnio(t),
+      price: `$${numeroConCentavos(price)}`,
     };
   });
 }

@@ -1,5 +1,5 @@
 import type { CatalogProduct } from "../contracts/catalog";
-import { TZ } from "./tz";
+import { fechaNumerica } from "./intl";
 
 // Sin centavos por decisión de diseño (mockup aprobado): el retail mexicano de hardware casi
 // nunca anuncia precios con centavos. El contrato SÍ entrega 2 decimales de precisión; esta
@@ -49,7 +49,7 @@ export function buildVerdict(product: CatalogProduct): Verdict {
   if (!product.current.available) {
     return {
       headline: "Este producto no está disponible actualmente.",
-      detail: `El último precio visto fue ${pricePrefix(product)}${formatMXN(product.current.price)}, el ${new Date(product.current.since).toLocaleDateString("es-MX", { timeZone: TZ })}.`,
+      detail: `El último precio visto fue ${pricePrefix(product)}${formatMXN(product.current.price)}, el ${fechaNumerica(Date.parse(product.current.since))}.`,
       tone: "neutral",
     };
   }

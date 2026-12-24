@@ -100,6 +100,14 @@ describe("sitemaps", () => {
       await espera503(await pedirIndice(localsCon(objetos).locals));
     });
 
+    it("un lastmod en otro formato sale en ISO", async () => {
+      const lastmod = "2026-12-24 19:00:00+00:00";
+      const { locals } = localsCon({ [LISTA]: lista([{ n: 1, lastmod }]) });
+      expect(await (await pedirIndice(locals)).text()).toContain(
+        "<lastmod>2026-12-24T19:00:00.000Z</lastmod>",
+      );
+    });
+
     it.each([5, "x", null])(
       "un lastmod que no es fecha se omite: %s",
       async (lastmod) => {

@@ -18,6 +18,7 @@ import {
   recentChanges,
   verdictBadge,
 } from "../../lib/history";
+import { publicSeries, publicWindowStart } from "../../lib/public-window";
 import {
   buildTitle,
   buildDescription,
@@ -56,7 +57,15 @@ const verdict = p ? buildVerdict(p) : null;
 const badge = p ? verdictBadge(p) : null;
 const anchor = p ? buildAnchor(p) : null;
 const sentences = p ? historySentences(p) : [];
-const changes = p ? recentChanges(p.series, 8) : [];
+// La serie completa se queda en el servidor: al HTML solo llegan 90 días (#84). Las frases
+// leen el historial entero, pero de lo anterior solo dicen desde cuándo se rastrea y cuántas
+// veces cambió.
+const series = p
+  ? publicSeries(p.series, p.generated_at, p.current.available)
+  : [];
+const changes = p
+  ? recentChanges(p.series, 8, publicWindowStart(p.series, p.generated_at))
+  : [];
 const updated = p ? Date.parse(p.generated_at) : Number.NaN;
 const updatedLabel = Number.isFinite(updated) ? formatDayYear(updated) : null;
 const fmtDelta = (d: number) => formatMXN(String(Math.abs(d)));
@@ -247,7 +256,7 @@ const stats = p
                   Gráfica del historial de precios
                 </h2>
                 <PriceChart
-                  series={p.series}
+                  series={series}
                   typical={p.typical_90d}
                   min={p.min_90d}
                   max={p.max_90d}
@@ -276,7 +285,7 @@ const stats = p
                 </section>
               )}
 
-              {changes.length > 1 && (
+              {changes.some((c) => c.delta !== null) && (
                 <section class="block" aria-labelledby="cambios">
                   <h2 id="cambios">Cambios de precio</h2>
                   <table class="changes">

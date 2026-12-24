@@ -35,7 +35,10 @@ export interface CatalogProductCurrent {
   available: boolean;
 }
 
-/** [first_seen_at, price, available] — historial completo, is_available=true, asc. */
+/**
+ * [first_seen_at, price, available] — historial completo, is_available=true, asc.
+ * No se renderiza directo: `publicSeries` recorta lo que llega al HTML (#84).
+ */
 export type CatalogSeriesPoint = [string, string, boolean];
 
 export interface CatalogProduct {

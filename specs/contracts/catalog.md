@@ -40,8 +40,9 @@ Nombres de recurso al estilo Richardson nivel 1: si un día hay API (nivel 2), l
 - `{tienda}` es el slug del nombre del sitio (`cyberpuerta` hoy; `ddtech`, `pcel` después).
 - `window_days` documenta la ventana real usada para `typical_90d`/`min_90d`/`max_90d`; no
   asumir 90 fijo pese al nombre de los campos.
-- `series` es el historial completo; la UI deriva otras ventanas (30 d, todo) de `series`,
-  sin re-exportar.
+- `series` es el historial completo, pero la web solo publica los últimos 90 días
+  (`src/lib/public-window.ts`, #84). El recorte ocurre en el servidor: ningún punto anterior
+  llega al HTML, salvo el precio vigente al inicio de la ventana, con la fecha del inicio.
 - `typical_90d` se calcula con la misma función que usa el detector del canal
   (`load_price_levels` + `compute_typical_price`). Un número distinto en la UI y en Telegram
   es un bug.

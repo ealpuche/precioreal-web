@@ -50,6 +50,7 @@ export interface PriceChange {
 export function recentChanges(
   series: CatalogSeriesPoint[],
   limit = 8,
+  _desdeMs: number | null = null,
 ): PriceChange[] {
   const levels = levelsFromSeries(series);
   const out: PriceChange[] = [];

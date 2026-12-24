@@ -260,7 +260,7 @@ export async function fetchSitemapFiles(
       n: f.n,
       lastmod:
         typeof lastmod === "string" && !Number.isNaN(Date.parse(lastmod))
-          ? lastmod
+          ? new Date(lastmod).toISOString()
           : null,
     });
   }

@@ -46,6 +46,16 @@ npx wrangler r2 object put precioreal-public-dev/cyberpuerta/products/KPM-610B.j
 
 Con eso `/cyberpuerta/KPM-610B` responde 200 con `X-Catalog-Source: r2`.
 
+### Pruebas con navegador (#88)
+
+```bash
+npm run build && npm run test:navegador
+```
+
+Playwright recorre `dist/` con el Chrome instalado, en escritorio y celular, sobre un catálogo
+de muestra local que escribe `tests/navegador/sembrar.mjs`. No toca la red ni un bucket real.
+El CI las corre en cada PR.
+
 ## Despliegue (Pages)
 
 > **Precondición de merge.** Actualizar la configuración del proyecto en el dashboard de Pages

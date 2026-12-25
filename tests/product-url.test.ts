@@ -1,3 +1,4 @@
+import vectores from "./fixtures/url_key_vectors.json";
 import { describe, it, expect } from "vitest";
 import {
   normalizeProductUrl,
@@ -148,8 +149,7 @@ describe("normalizePastedUrl", () => {
     expect(performance.now() - t0).toBeLessThan(500);
   });
 
-  it("keeps the canonical normalizer cheap for the index: no link extraction", () => {
-    // `resolveProductUrl` llama a normalizeProductUrl 31,903 veces por búsqueda.
+  it("the canonical normalizer does not extract links from text", () => {
     expect(
       normalizeProductUrl("Mira https://www.cyberpuerta.mx/Laptops/x.html"),
     ).toBeNull();
@@ -241,4 +241,15 @@ describe("hostPertenece", () => {
     ).toBe(false);
     expect(hostPertenece("nocyberpuerta.mx/x", "cyberpuerta.mx")).toBe(false);
   });
+});
+
+describe("contrato con el productor (price-crawler-saas#272)", () => {
+  // El mapa de enlaces lo escribe Python y lo consulta la web: si las dos normalizaciones
+  // difieren, el enlace existe y la búsqueda dice que no.
+  it.each(vectores)(
+    "normaliza igual que el productor: $url",
+    ({ url, key }) => {
+      expect(normalizeProductUrl(url)).toBe(key);
+    },
+  );
 });

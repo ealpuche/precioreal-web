@@ -1,0 +1,74 @@
+[
+  {
+    "url": "https://www.cyberpuerta.mx/Computo-Hardware/Componentes/Tarjetas-Madre/ASUS-TUF-B550M.html",
+    "key": "cyberpuerta.mx/Computo-Hardware/Componentes/Tarjetas-Madre/ASUS-TUF-B550M.html"
+  },
+  {
+    "url": "https://www.cyberpuerta.mx/Apple/AirPods-Max/Apple-AirPods-Max-2.html/",
+    "key": "cyberpuerta.mx/Apple/AirPods-Max/Apple-AirPods-Max-2.html"
+  },
+  {
+    "url": "HTTPS://WWW.Cyberpuerta.MX/Ruta-Con-Mayusculas.html?utm_source=x#frag",
+    "key": "cyberpuerta.mx/Ruta-Con-Mayusculas.html"
+  },
+  {
+    "url": "http://cyberpuerta.mx/a_b.c-d~e.html",
+    "key": "cyberpuerta.mx/a_b.c-d~e.html"
+  },
+  {
+    "url": "https://www.taf.com.mx/keychain-taf-2021-keychain21-920/p",
+    "key": "taf.com.mx/keychain-taf-2021-keychain21-920/p"
+  },
+  {
+    "url": "https://www.liverpool.com.mx/tienda/pdp/producto/1192941179?skuId=1192941179",
+    "key": "liverpool.com.mx/tienda/pdp/producto/1192941179"
+  },
+  {
+    "url": "https://www.innovasport.com/c/gorra-st-patrick%27s-day-2026/p/000000000000416333",
+    "key": "innovasport.com/c/gorra-st-patrick%27s-day-2026/p/000000000000416333"
+  },
+  {
+    "url": "https://www.innovasport.com/c/%c2%a0gorra-adidas-lightweight/p/000000000000371733",
+    "key": "innovasport.com/c/%c2%a0gorra-adidas-lightweight/p/000000000000371733"
+  },
+  {
+    "url": "https://www.costco.com.mx/Joyería/Café-ñ/p/1",
+    "key": "costco.com.mx/Joyer%C3%ADa/Caf%C3%A9-%C3%B1/p/1"
+  },
+  {
+    "url": "https://x.mx/con espacio (y) 'comillas'.html",
+    "key": "x.mx/con%20espacio%20(y)%20'comillas'.html"
+  },
+  {
+    "url": "https://x.mx",
+    "key": "x.mx"
+  },
+  {
+    "url": "https://x.mx//doble//barra//",
+    "key": "x.mx//doble//barra"
+  },
+  {
+    "url": "ftp://x.mx/a",
+    "key": null
+  },
+  {
+    "url": " https://x.mx/a.html ",
+    "key": "x.mx/a.html"
+  },
+  {
+    "url": "https://x.mx/a^b",
+    "key": "x.mx/a^b"
+  },
+  {
+    "url": "https://x.mx:8080/a",
+    "key": "x.mx/a"
+  },
+  {
+    "url": "https://x.mx/a|b[c]",
+    "key": "x.mx/a|b[c]"
+  },
+  {
+    "url": "https://x.mx/a;b=c,d@e:f!g$h*i+j",
+    "key": "x.mx/a;b=c,d@e:f!g$h*i+j"
+  }
+]

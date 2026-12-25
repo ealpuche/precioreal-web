@@ -15,7 +15,7 @@ Identidad visual: `src/styles/tokens.css`, `src/components/Symbol.astro`. La gu�
 
 ## Contratos
 
-- Catálogo: `specs/contracts/catalog.md` (fichas e índice por tienda en R2).
+- Catálogo: `specs/contracts/catalog.md` (fichas, mapa de enlaces y sitemaps por tienda en R2).
 - Feed de ofertas (`public/deals.json`): ya no lo consume la web desde #40; lo usa el canal.
 - Captura: POST /api/subscribe { email, turnstileToken } → 200 {ok:true} | 400 | 500
 
@@ -24,8 +24,8 @@ Identidad visual: `src/styles/tokens.css`, `src/components/Symbol.astro`. La gu�
 - KV: SUBSCRIBERS → precioreal-subscribers (d5841532f55d4718a5ab3c16845a83b3)
 - Secret: TURNSTILE_SECRET
 - D1: EVENTS_DB → precioreal-events (Production) / precioreal-events-dev (Preview)
-- R2: CATALOG → precioreal-public (solo Production). Opcional: sin él, el catálogo se lee
-  por HTTP, que es como leen los previews (ver "Catálogo por binding de R2")
+- R2: CATALOG → precioreal-public en Production. Obligatorio: sin él, la búsqueda por
+  enlace y los sitemaps responden error (ver "Catálogo por binding de R2")
 
 ## Local
 
@@ -44,8 +44,7 @@ npx wrangler r2 object put precioreal-public-dev/cyberpuerta/products/KPM-610B.j
   --file tests/fixtures/kpm-610b.json --local
 ```
 
-Con eso `/cyberpuerta/KPM-610B` responde 200 con `X-Catalog-Source: r2`. Para leer el feed
-real por HTTP en local, comenta el bloque `r2_buckets` de `wrangler.jsonc`.
+Con eso `/cyberpuerta/KPM-610B` responde 200 con `X-Catalog-Source: r2`.
 
 ### Pruebas con navegador (#88)
 
@@ -85,14 +84,14 @@ Las rutas SSR (ficha, `/buscar`, `/ir/` y sitemaps) leen el catálogo con el bin
 WAF ni Bot Fight Mode, que del 5 al 26 de octubre de 2026 bloqueó esos subrequests y dejó
 las fichas en 502 y el sitemap en 503.
 
-El binding se crea a mano, solo en Production, y el código puede desplegarse antes: sin
-binding todo sigue por HTTP, como antes de #67.
+El binding se crea a mano y **es obligatorio** (#86): el feed público ya no sirve fichas, mapa
+de enlaces ni sitemaps, así que la vía HTTP solo queda como código y no como respaldo.
 
 1. Dashboard de Cloudflare → Workers & Pages → `precioreal-web` → Settings → Bindings.
 2. Con el entorno **Production** elegido: Add → R2 bucket → Variable name `CATALOG`,
    bucket `precioreal-public`. Guardar.
-3. El entorno **Preview** se queda sin binding y lee por HTTP. Un binding de R2 da lectura
-   y escritura: con él, el código de cualquier PR, incluidos los de Dependabot, correría
+3. El binding del entorno **Preview** no debe apuntar al bucket de producción. Un binding de
+   R2 da lectura y escritura: con él, el código de cualquier PR, incluidos los de Dependabot, correría
    en un preview con permiso de escribir y borrar en el bucket de producción.
 4. Los bindings aplican al siguiente despliegue: relanzar el último de Production (Retry
    deployment) o esperar al próximo merge.
@@ -107,8 +106,8 @@ binding todo sigue por HTTP, como antes de #67.
 
 Con el binding activo no hay respaldo por HTTP: un fallo de R2 da el mismo 502 (ficha) o
 503 (sitemap) que antes daba un fallo del feed, y deja `{"t":"catalog_error","via":"r2",…}`
-en la consola del worker. Para revertir, quitar el binding `CATALOG` del entorno y
-redesplegar: vuelve a leer por HTTP sin tocar el código.
+en la consola del worker. Quitar el binding **no** es una reversa: deja el sitio sin catálogo.
+Para revertir un cambio de lectura se revierte su PR.
 
 Costo: sin medir. Cada lectura por binding es una operación Class B de R2. Antes solo la
 generaba el dominio `feed.precioreal.mx` cuando su caché de borde no tenía el objeto; ahora
@@ -173,7 +172,7 @@ Cómo leer `buscar`:
   no aciertos.
 - `ms`: espera de red, no tiempo de proceso. En Workers, `Date.now()` solo avanza
   tras una operación de entrada/salida, así que suele valer 0 salvo cuando se
-  consulta el índice.
+  lee el mapa de enlaces.
 - Una búsqueda cuyo evento no valida se registra aparte como
   `{"t":"evt_invalid",…}`. Si aparece, `RESULTADOS_BUSCAR` y `src/lib/buscar.ts` se
   desincronizaron.

@@ -6,31 +6,6 @@ import ficha from "./fixtures/kpm-610b.json";
 // binding (se crea a mano en el dashboard de Pages) todo sigue leyendo por HTTP.
 
 const CLAVE_FICHA = "cyberpuerta/products/KPM-610B.json";
-const CLAVE_INDICE = "cyberpuerta/products/index.json";
-const URL_KPM = "cyberpuerta.mx/x/Klip-Xtreme-Soporte-KPM-610B.html";
-
-const indice = {
-  generated_at: "2026-10-20T12:00:00Z",
-  site: "cyberpuerta",
-  window_days: 90,
-  count: 1,
-  products: [
-    {
-      sku: "KPM-610B",
-      slug: "KPM-610B",
-      name: "Soporte",
-      url: `https://www.${URL_KPM}`,
-      image_url: null,
-      category: null,
-      price: "100.00",
-      obs: 10,
-      since: "2026-09-01T00:00:00Z",
-      available: true,
-      is_from_price: false,
-      status: "ok",
-    },
-  ],
-};
 
 /**
  * Doble del binding de R2: guarda el texto de cada objeto, `get` resuelve a null si la
@@ -52,7 +27,6 @@ describe("catálogo por binding de R2 (#67)", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    // El caché del índice vive en el módulo: cada caso arranca con un isolate nuevo.
     vi.resetModules();
     fetchMock = vi.fn().mockRejectedValue(new Error("no debe usarse la red"));
     globalThis.fetch = fetchMock as never;
@@ -240,165 +214,7 @@ describe("catálogo por binding de R2 (#67)", () => {
     });
   });
 
-  describe("fetchIndex y resolveProductUrl", () => {
-    it("lee el índice por el binding y lo reutiliza dentro del isolate", async () => {
-      const bucket = bucketFalso({ [CLAVE_INDICE]: JSON.stringify(indice) });
-      const { fetchIndex, resolveProductUrl } =
-        await import("../src/lib/catalog");
-      const runtime = conBinding(bucket);
-
-      expect(await fetchIndex("cyberpuerta", runtime)).toEqual(indice);
-      expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
-        ok: true,
-        sku: "KPM-610B",
-      });
-
-      expect(bucket.get).toHaveBeenCalledTimes(1);
-      expect(bucket.get).toHaveBeenCalledWith(CLAVE_INDICE);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("dos lecturas simultáneas comparten una sola lectura del bucket", async () => {
-      const bucket = bucketFalso({ [CLAVE_INDICE]: JSON.stringify(indice) });
-      const { fetchIndex } = await import("../src/lib/catalog");
-      const runtime = conBinding(bucket);
-
-      await Promise.all([
-        fetchIndex("cyberpuerta", runtime),
-        fetchIndex("cyberpuerta", runtime),
-      ]);
-
-      expect(bucket.get).toHaveBeenCalledTimes(1);
-    });
-
-    it("no cachea un fallo del binding: el siguiente intento vuelve a leer", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      const bueno = bucketFalso({ [CLAVE_INDICE]: JSON.stringify(indice) });
-      const get = vi
-        .fn()
-        .mockRejectedValueOnce(new Error("R2 internal error"))
-        .mockImplementation(bueno.get);
-      const { resolveProductUrl } = await import("../src/lib/catalog");
-      const runtime = conBinding({ get });
-
-      expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
-        ok: false,
-        reason: "upstream_error",
-      });
-      expect(await resolveProductUrl("cyberpuerta", URL_KPM, runtime)).toEqual({
-        ok: true,
-        sku: "KPM-610B",
-      });
-      expect(get).toHaveBeenCalledTimes(2);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("índice ausente o sin `products` es null y no se cachea", async () => {
-      const { fetchIndex } = await import("../src/lib/catalog");
-
-      const vacio = bucketFalso({});
-      expect(await fetchIndex("cyberpuerta", conBinding(vacio))).toBeNull();
-
-      const sinProductos = bucketFalso({ [CLAVE_INDICE]: '{"count":0}' });
-      expect(
-        await fetchIndex("cyberpuerta", conBinding(sinProductos)),
-      ).toBeNull();
-      expect(
-        await fetchIndex("cyberpuerta", conBinding(sinProductos)),
-      ).toBeNull();
-      expect(sinProductos.get).toHaveBeenCalledTimes(2);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("re-lee el índice del bucket cuando el TTL de 4 h expiró", async () => {
-      vi.useFakeTimers();
-      const bucket = bucketFalso({ [CLAVE_INDICE]: JSON.stringify(indice) });
-      const { fetchIndex } = await import("../src/lib/catalog");
-      const runtime = conBinding(bucket);
-
-      await fetchIndex("cyberpuerta", runtime);
-      vi.advanceTimersByTime(4 * 3600 * 1000 - 1);
-      await fetchIndex("cyberpuerta", runtime);
-      expect(bucket.get).toHaveBeenCalledTimes(1);
-
-      vi.advanceTimersByTime(2);
-      await fetchIndex("cyberpuerta", runtime);
-      expect(bucket.get).toHaveBeenCalledTimes(2);
-    });
-  });
-
   describe("rutas", () => {
-    const pedirSitemaps = async (locals: unknown) => {
-      const indexEndpoint = await import("../src/pages/sitemap.xml");
-      const chunkEndpoint =
-        await import("../src/pages/sitemap/[tienda]/[n].xml");
-      const site = new URL("https://precioreal.mx");
-      return {
-        index: await indexEndpoint.GET({ site, locals } as never),
-        chunk: await chunkEndpoint.GET({
-          params: { tienda: "cyberpuerta", n: "1" },
-          site,
-          locals,
-        } as never),
-      };
-    };
-
-    it("los sitemaps leen el índice por el binding y lo dicen en la cabecera", async () => {
-      const bucket = bucketFalso({ [CLAVE_INDICE]: JSON.stringify(indice) });
-
-      const { index, chunk } = await pedirSitemaps({
-        runtime: conBinding(bucket),
-      });
-
-      expect(index.status).toBe(200);
-      expect(index.headers.get("X-Catalog-Source")).toBe("r2");
-      expect(await index.text()).toContain(
-        "<loc>https://precioreal.mx/sitemap/cyberpuerta/1.xml</loc>",
-      );
-      expect(chunk.status).toBe(200);
-      expect(chunk.headers.get("X-Catalog-Source")).toBe("r2");
-      expect(await chunk.text()).toContain(
-        "<loc>https://precioreal.mx/cyberpuerta/KPM-610B</loc>",
-      );
-      // Una sola lectura para los dos endpoints: el caché es del isolate.
-      expect(bucket.get).toHaveBeenCalledTimes(1);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("con el binding fallando los sitemaps responden 503, con la vía en la cabecera", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      const bucket = { get: vi.fn().mockRejectedValue(new Error("caído")) };
-
-      const { index, chunk } = await pedirSitemaps({
-        runtime: conBinding(bucket),
-      });
-
-      for (const res of [index, chunk]) {
-        expect(res.status).toBe(503);
-        expect(res.headers.get("Retry-After")).toBe("300");
-        expect(res.headers.get("X-Catalog-Source")).toBe("r2");
-      }
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("sin binding los sitemaps leen por HTTP y la cabecera dice http", async () => {
-      fetchMock.mockImplementation(
-        async () => new Response(JSON.stringify(indice), { status: 200 }),
-      );
-
-      const { index, chunk } = await pedirSitemaps(undefined);
-
-      expect(index.status).toBe(200);
-      expect(index.headers.get("X-Catalog-Source")).toBe("http");
-      expect(chunk.status).toBe(200);
-      expect(chunk.headers.get("X-Catalog-Source")).toBe("http");
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock).toHaveBeenCalledWith(
-        "https://feed.precioreal.mx/cyberpuerta/products/index.json",
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
-      );
-    });
-
     it("/ir/ lee la ficha por el binding en GET y en HEAD", async () => {
       const bucket = bucketFalso({ [CLAVE_FICHA]: JSON.stringify(ficha) });
       const { GET, HEAD } = await import("../src/pages/ir/[tienda]/[slug]");

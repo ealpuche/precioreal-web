@@ -1,5 +1,4 @@
-import type { CatalogIndex, CatalogProduct } from "../contracts/catalog";
-import { normalizeProductUrl } from "./product-url";
+import type { CatalogProduct } from "../contracts/catalog";
 import { SKU_RE } from "./sku";
 
 const FEED_BASE = "https://feed.precioreal.mx";
@@ -17,7 +16,9 @@ const UPSTREAM_TIMEOUT_MS = 5000;
 // proyecto no depende de @cloudflare/workers-types). `get` resuelve a null cuando la clave
 // no existe.
 export type CatalogBucket = {
-  get(key: string): Promise<{ json(): Promise<unknown> } | null>;
+  get(
+    key: string,
+  ): Promise<{ json(): Promise<unknown>; body: ReadableStream } | null>;
 };
 
 // Subconjunto estructural de `locals.runtime`. Todo es opcional: el binding `CATALOG` se
@@ -47,8 +48,13 @@ export function catalogSource(runtime: CatalogRuntime): CatalogSource {
   return catalogBucket(runtime) ? "r2" : "http";
 }
 
-type Lectura =
-  { estado: "ok"; data: unknown } | { estado: "ausente" } | { estado: "error" };
+type Lectura<T = unknown> =
+  { estado: "ok"; data: T } | { estado: "ausente" } | { estado: "error" };
+
+// Lo común entre un objeto de R2 y una respuesta HTTP: leerlo como JSON o entregar su cuerpo.
+type Objeto = { json(): Promise<unknown>; body: ReadableStream | null };
+
+const comoJson = (o: Objeto): Promise<unknown> => o.json();
 
 // El binding no acepta AbortSignal: el mismo límite que la vía HTTP se impone con una
 // carrera, y cubre también la lectura del cuerpo.
@@ -64,16 +70,17 @@ async function conLimite<T>(promesa: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-async function leerPorBinding(
+async function leerPorBinding<T>(
   bucket: CatalogBucket,
   key: string,
-): Promise<Lectura> {
+  extraer: (o: Objeto) => T | Promise<T>,
+): Promise<Lectura<T>> {
   try {
     return await conLimite(
-      (async (): Promise<Lectura> => {
+      (async (): Promise<Lectura<T>> => {
         const objeto = await bucket.get(key);
         if (objeto === null) return { estado: "ausente" };
-        return { estado: "ok", data: await objeto.json() };
+        return { estado: "ok", data: await extraer(objeto) };
       })(),
       UPSTREAM_TIMEOUT_MS,
     );
@@ -91,34 +98,36 @@ async function leerPorBinding(
   }
 }
 
-async function leerPorHttp(tienda: string, archivo: string): Promise<Lectura> {
+async function leerPorHttp<T>(
+  key: string,
+  extraer: (o: Objeto) => T | Promise<T>,
+): Promise<Lectura<T>> {
   try {
-    const res = await fetch(
-      `${FEED_BASE}/${encodeURIComponent(tienda)}/products/${encodeURIComponent(archivo)}`,
-      { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) },
-    );
+    const ruta = key.split("/").map(encodeURIComponent).join("/");
+    const res = await fetch(`${FEED_BASE}/${ruta}`, {
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (res.status === 404) return { estado: "ausente" };
     if (!res.ok) return { estado: "error" };
-    return { estado: "ok", data: await res.json() };
+    return { estado: "ok", data: await extraer(res) };
   } catch {
     return { estado: "error" };
   }
 }
 
 /**
- * Lee `{tienda}/products/{archivo}` del catálogo. No lanza. La clave de R2 es la ruta del
- * feed sin codificar: feed.precioreal.mx sirve la raíz del bucket y el productor escribe
- * esas mismas claves (specs/contracts/catalog.md).
+ * Lee un objeto del catálogo por su clave de R2, que es también la ruta del feed sin
+ * codificar (specs/contracts/catalog.md). No lanza.
  */
-function leerCatalogo(
+function leerCatalogo<T>(
   runtime: CatalogRuntime,
-  tienda: string,
-  archivo: string,
-): Promise<Lectura> {
+  key: string,
+  extraer: (o: Objeto) => T | Promise<T>,
+): Promise<Lectura<T>> {
   const bucket = catalogBucket(runtime);
   return bucket
-    ? leerPorBinding(bucket, `${tienda}/products/${archivo}`)
-    : leerPorHttp(tienda, archivo);
+    ? leerPorBinding(bucket, key, extraer)
+    : leerPorHttp(key, extraer);
 }
 
 export type FetchProductResult =
@@ -196,7 +205,11 @@ export async function fetchProduct(
   if (!TIENDAS_VALIDAS.has(tienda) || !SKU_RE.test(sku)) {
     return { ok: false, reason: "invalid_route" };
   }
-  const lectura = await leerCatalogo(runtime, tienda, `${sku}.json`);
+  const lectura = await leerCatalogo(
+    runtime,
+    `${tienda}/products/${sku}.json`,
+    comoJson,
+  );
   if (lectura.estado === "ausente") {
     return { ok: false, reason: "not_found" };
   }
@@ -206,71 +219,88 @@ export async function fetchProduct(
   return { ok: true, product: lectura.data };
 }
 
+const esObjeto = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Número de sitemap: de 1 a 9999, sin ceros a la izquierda. */
+export const SITEMAP_N_RE = /^[1-9]\d{0,3}$/;
+
+/** Archivo de sitemap publicado por el productor. */
+export type SitemapFile = { n: number; lastmod: string | null };
+
 /**
- * Índice cacheado por isolate, no por request: en Cloudflare el módulo sobrevive entre
- * invocaciones. Un fallo NO se cachea — la versión anterior guardaba la promesa resuelta a
- * `null`, y como toda Promise es truthy, un timeout de 5 s o un 5xx puntual de R2 dejaba la
- * búsqueda por URL rota hasta que el isolate se reciclara, sin límite observable
- * (CR PR #11, H1 y Copilot).
- *
- * Va por tienda aunque hoy solo exista cyberpuerta: la firma recibe `tienda`, así que un
- * caché global haría que la primera en llegar fijara el índice de todas.
- * También lo consume la generación de sitemaps.
+ * Lista de sitemaps de una tienda, o null si no se pudo leer. Una lista vacía o con una
+ * entrada ilegible también es null: anunciar menos sitemaps de los que hay le dice a Google
+ * que esas fichas dejaron de existir.
  */
-const indexCache = new Map<string, Promise<CatalogIndex | null>>();
-
-// Sin TTL, un isolate caliente serviría indefinidamente el primer índice que leyó.
-// Para /buscar eso es tolerable —una ficha nueva tarda en aparecer—, pero el sitemap
-// anuncia `Cache-Control: max-age=14400` y su valor entero es que Google descubra
-// fichas nuevas: un sitemap congelado es exactamente el fallo que #16 evita
-// (CR PR #19, H2 y Copilot).
-const INDEX_TTL_MS = 4 * 3600 * 1000;
-const indexCacheAt = new Map<string, number>();
-
-export async function fetchIndex(
+export async function fetchSitemapFiles(
   tienda: string,
   runtime?: CatalogRuntime,
-): Promise<CatalogIndex | null> {
-  const cached = indexCache.get(tienda);
-  const cachedAt = indexCacheAt.get(tienda);
-  if (
-    cached &&
-    cachedAt !== undefined &&
-    Date.now() - cachedAt < INDEX_TTL_MS
-  ) {
-    return cached;
+): Promise<SitemapFile[] | null> {
+  const lectura = await leerCatalogo(
+    runtime,
+    `${tienda}/sitemap/files.json`,
+    comoJson,
+  );
+  if (lectura.estado !== "ok" || !esObjeto(lectura.data)) return null;
+  const { files } = lectura.data;
+  if (!Array.isArray(files) || files.length === 0) return null;
+
+  const salida: SitemapFile[] = [];
+  for (const f of files as unknown[]) {
+    // Mismo rango que acepta /sitemap/{tienda}/{n}.xml: anunciar otro sería un 404 seguro.
+    if (
+      !esObjeto(f) ||
+      typeof f.n !== "number" ||
+      !SITEMAP_N_RE.test(String(f.n))
+    )
+      return null;
+    const { lastmod } = f;
+    salida.push({
+      n: f.n,
+      lastmod:
+        typeof lastmod === "string" && !Number.isNaN(Date.parse(lastmod))
+          ? new Date(lastmod).toISOString()
+          : null,
+    });
   }
+  return salida;
+}
 
-  const pending = (async () => {
-    const lectura = await leerCatalogo(runtime, tienda, "index.json");
-    if (lectura.estado !== "ok") return null;
-    const parsed = lectura.data as CatalogIndex;
-    return Array.isArray(parsed?.products) ? parsed : null;
-  })();
-
-  // Se cachea la promesa en vuelo para que dos búsquedas simultáneas no pidan el índice dos
-  // veces, y se descarta si resultó fallida: el siguiente intento vuelve a preguntar.
-  indexCache.set(tienda, pending);
-  indexCacheAt.set(tienda, Date.now());
-  const result = await pending;
-  if (result === null) indexCache.delete(tienda);
-  if (result === null) indexCacheAt.delete(tienda);
-  return result;
+/**
+ * Cuerpo de un sitemap, sin leerlo: pesa ~4 MB y pasarlo tal cual no gasta CPU del worker.
+ * El límite de tiempo cubre hasta que R2 responde, no la descarga.
+ */
+export function fetchSitemapXml(
+  tienda: string,
+  n: number,
+  runtime?: CatalogRuntime,
+): Promise<Lectura<ReadableStream | null>> {
+  return leerCatalogo(runtime, `${tienda}/sitemap/${n}.xml`, (o) => o.body);
 }
 
 export type ResolveUrlResult =
   | { ok: true; sku: string }
   | { ok: false; reason: "not_found" | "upstream_error" };
 
+// El productor reparte los enlaces en 256 archivos según el primer byte del SHA-256 de la
+// clave (`parte_de` en price-crawler-saas/src/exports/web_artifacts.py). Cambiarlo exige
+// cambiar los dos repos.
+async function parteDe(clave: string): Promise<string> {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(clave),
+  );
+  return new Uint8Array(hash)[0].toString(16).padStart(2, "0");
+}
+
 /**
- * Encuentra el sku cuyo `url` en el índice coincide con la que pegó el usuario.
+ * Encuentra la ficha del enlace que pegó el usuario leyendo solo la parte del mapa que le
+ * toca (~24 KB). Antes recorría el índice completo de la tienda, 21 MB, y ese costo rebasaba
+ * el tope de CPU del plan Free (#83, #86).
  *
- * Corre en el worker y no en el navegador a propósito: resolverlo aquí hace que el usuario
- * reciba un redirect en vez del índice completo, que en móvil con datos sería el coste de
- * cada búsqueda. El índice pesa 21.4 MB sin comprimir y ya NO llega desde el caché de borde
- * (medido 2026-10-01: cf-cache-status DYNAMIC, #21): cada isolate lo baja de R2 al arrancar
- * y otra vez cada INDEX_TTL_MS (4 h). El argumento de resolver en el worker sigue en pie; el
- * de coste no, hasta que #21 se cierre.
+ * Devuelve la clave de la ficha (slug), no el sku: para los skus con espacios o caracteres
+ * sustituidos son distintos (#13).
  */
 export async function resolveProductUrl(
   tienda: string,
@@ -280,39 +310,26 @@ export async function resolveProductUrl(
   if (!TIENDAS_VALIDAS.has(tienda)) {
     return { ok: false, reason: "not_found" };
   }
-  const index = await fetchIndex(tienda, runtime);
-  if (!index) return { ok: false, reason: "upstream_error" };
-
-  for (const p of index.products) {
-    // `Array.isArray(products)` no dice nada de sus elementos: `products: [null]` lanzaba al
-    // leer `p.url`, y una entrada con `sku` no-string redirigía a `/cyberpuerta/undefined`
-    // (CR PR #11, Copilot).
-    if (
-      typeof p?.url !== "string" ||
-      typeof p?.sku !== "string" ||
-      p.sku === ""
-    ) {
-      continue;
-    }
-    if (normalizeProductUrl(p.url) === normalizedUrl) {
-      // El slug y no el sku: la ficha vive bajo la clave que el productor publica, que para
-      // los skus con espacios o caracteres sustituidos no es el sku. Devolver el sku daba un
-      // 404 en 3,377 productos —el 65% de las tarjetas madre— porque los fabricantes de
-      // componentes usan nombres comerciales con espacios como identificador (#13).
-      // Opcional mientras el backfill propaga: sin él, el sku es lo que se usaba antes y
-      // sigue siendo correcto para los que ya podían ir en una ruta.
-      const clave =
-        typeof p.slug === "string" && p.slug !== "" ? p.slug : p.sku;
-      // Sin slug y con un sku que no cabe en una ruta no hay destino posible: mejor "no
-      // encontramos ese producto" en /buscar que un redirect a un 404 garantizado, que además
-      // gasta una invocación de worker y muestra el mensaje equivocado (CR PR #14, H2 y
-      // Copilot). Pasa durante la propagación del backfill, cuando una ficha aún no reescrita
-      // no trae `slug`.
-      if (!SKU_RE.test(clave)) {
-        return { ok: false, reason: "not_found" };
-      }
-      return { ok: true, sku: clave };
-    }
+  const lectura = await leerCatalogo(
+    runtime,
+    `${tienda}/urls/${await parteDe(normalizedUrl)}.json`,
+    comoJson,
+  );
+  // Las 256 partes existen siempre, aunque estén vacías: si falta una, algo falló y no se
+  // puede afirmar que el producto no existe.
+  if (
+    lectura.estado !== "ok" ||
+    !esObjeto(lectura.data) ||
+    lectura.data.version !== 1 ||
+    !esObjeto(lectura.data.urls)
+  ) {
+    return { ok: false, reason: "upstream_error" };
   }
-  return { ok: false, reason: "not_found" };
+
+  const { urls } = lectura.data;
+  // `hasOwn`: sin él, buscar "constructor" encontraría el método heredado.
+  const slug = Object.hasOwn(urls, normalizedUrl) ? urls[normalizedUrl] : null;
+  return typeof slug === "string" && SKU_RE.test(slug)
+    ? { ok: true, sku: slug }
+    : { ok: false, reason: "not_found" };
 }

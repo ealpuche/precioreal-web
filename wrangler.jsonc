@@ -29,7 +29,7 @@
       // Catálogo por binding (#67). Bucket SIMULADO en local (.wrangler/state), nunca el de
       // producción (precioreal-public): el nombre -dev no existe en la cuenta ni hace falta.
       // Arranca vacío, así que en `astro dev` las fichas dan 404 y el sitemap 503 hasta
-      // sembrarlo (README → Local). Para leer el feed real por HTTP, comenta este bloque.
+      // sembrarlo (README → Local).
       "binding": "CATALOG",
       "bucket_name": "precioreal-public-dev",
     },
